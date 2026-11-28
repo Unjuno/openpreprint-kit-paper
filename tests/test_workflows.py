@@ -100,7 +100,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(".invalid", example.read_text())
         for file in (ROOT / "trust").glob("*"):
             if file.is_file():
-                self.assertNotIn("BEGIN PRIVATE KEY", file.read_text())
+                self.assertNotIn(b"BEGIN PRIVATE KEY", file.read_bytes())
 
 
 if __name__ == "__main__":

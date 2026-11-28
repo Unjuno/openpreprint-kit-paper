@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from windows_support import create_symlink_or_skip
 import zipfile
 
 import test_release
@@ -199,7 +200,7 @@ class RenewalTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.verify(self.output, result['chain_sha256'], [self.policy1])
         (self.output / 'private.key').unlink()
         (self.output / 'step-0001' / 'timestamp.tsq').unlink()
-        (self.output / 'step-0001' / 'timestamp.tsq').symlink_to(self.source_policy)
+        create_symlink_or_skip(self, self.output / 'step-0001' / 'timestamp.tsq', self.source_policy)
         with self.assertRaises(ValueError): self.verify(self.output, result['chain_sha256'], [self.policy1])
 
     def test_issuer_never_accepts_missing_or_untrusted_source_timestamp(self):

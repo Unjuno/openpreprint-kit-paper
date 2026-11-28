@@ -51,7 +51,7 @@ class AcceptanceFixtureTests(unittest.TestCase):
         r = subprocess.run([sys.executable, str(SCRIPT), 'fixture', '--out', str(self.root/'source-demo'), '--version', 'v1', '--export-source'], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         source = self.root/'source-demo'/'source'
-        files = {str(p.relative_to(source)) for p in source.rglob('*') if p.is_file()}
+        files = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()}
         public = {'preprint.yaml', 'research-assets.yaml', 'paper/paper.pdf', 'data/synthetic.csv', 'analysis/reproduce.py'}
         receipts = {p for p in files if p.startswith('evidence/commitments/') and p.endswith('.json')}
         self.assertEqual(files, public | receipts)

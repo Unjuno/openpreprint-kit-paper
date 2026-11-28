@@ -12,6 +12,7 @@ from unittest.mock import patch
 from pdf_fixture import write_pdf
 from test_pilot import FakeGitHub
 import test_timestamp
+from windows_support import create_symlink_or_skip
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -86,7 +87,7 @@ class FirstPaperPublishTests(unittest.TestCase):
         self.assertEqual(self.gateway.calls, [])
 
     def test_pdf_symlink_rejected(self):
-        linked = self.root/'linked.pdf'; linked.symlink_to(self.pdf); self.pdf=linked
+        linked = self.root/'linked.pdf'; create_symlink_or_skip(self, linked, self.pdf); self.pdf=linked
         with self.assertRaisesRegex(ValueError, 'symlink'): self.execute()
         self.assertEqual(self.gateway.calls, [])
 

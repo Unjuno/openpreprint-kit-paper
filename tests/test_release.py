@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 import yaml
+from windows_support import create_symlink_or_skip
 
 from pdf_fixture import write_pdf
 
@@ -150,7 +151,7 @@ class ReleaseBundleTests(unittest.TestCase):
     def test_symlink_is_rejected(self):
         self.make_bundle()
         (self.bundle / "citation.bib").unlink()
-        (self.bundle / "citation.bib").symlink_to(self.bundle / "CITATION.cff")
+        create_symlink_or_skip(self, self.bundle / "citation.bib", self.bundle / "CITATION.cff")
         result = self.run_script("verify_release.py", self.bundle)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("non-symlink", result.stderr)

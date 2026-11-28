@@ -18,6 +18,16 @@ expire: this is not archival/historical revocation validation or a perpetual pro
 HTTPS requests transmit only the digest/nonce, not the PDF. Plain HTTP, redirects, URL
 credentials, query strings and oversized responses are rejected. No keys are shipped.
 
+## Confidential HMAC key files
+On POSIX, keys are created exclusively with mode `0600` and no-follow semantics. On Windows,
+the file is created with a protected DACL containing exactly one full-control ACE for the
+current process user's SID. The owner, DACL protection, ACE type, mask and inheritance flags
+are read back before a public receipt is written and again before key use. SID comparison
+avoids localized account/group display names. If any ACL property is unsafe or cannot be
+read, sealing and verification fail closed; the key created by a failed seal is removed.
+This does not protect against administrators, backup operators, malware running as the same
+user, or a compromised account.
+
 ## Publication safety
 The manual/default-branch publisher validates drafts, source commit, public visibility,
 version vacancy and immutable-release settings before sending a TSA request. Only an actual
@@ -44,7 +54,7 @@ notices remains an open acceptance item. Public repositories cannot provide conf
 Generated HTML escapes metadata and reports, runs no scripts, uses version-specific links,
 retains original paper assets and labels timestamp verification as NOT_VERIFIED. It does not
 render Markdown/HTML as executable content. Links can become stale; no external archive is created.
-Strict publication PDF preflight uses pypdf 6.21.4 for structural parsing and bounded traversal,
+Strict publication PDF preflight uses patched pypdf 7.2.0 for structural parsing and bounded traversal,
 with a 25 MiB/500-page ceiling and rejection of encryption/active or embedded content indicators.
 This cannot certify complete PDF/A conformance or that third-party PDF renderers have no vulnerabilities.
 Independent CFF 1.2.0 schema and BibTeX parser checks run before publication, but

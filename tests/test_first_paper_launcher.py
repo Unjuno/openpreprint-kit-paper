@@ -13,6 +13,7 @@ class FirstPaperLauncherTests(unittest.TestCase):
     def setUp(self):
         self.assertTrue(SCRIPT.is_file(), 'owner first-paper launcher missing')
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX shell launcher integration runs on Linux/macOS; Windows has separate native Python tests')
     def test_default_is_offline_plan(self):
         with tempfile.TemporaryDirectory() as tmp:
             r=subprocess.run(['/bin/bash',str(SCRIPT)],cwd=tmp,
@@ -22,10 +23,12 @@ class FirstPaperLauncherTests(unittest.TestCase):
             self.assertIn('Unjuno/openpreprint-kit-paper',r.stdout)
             self.assertEqual(list(Path(tmp).iterdir()),[])
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX shell launcher integration runs on Linux/macOS; Windows has separate native Python tests')
     def test_unknown_flag_rejected(self):
         r=subprocess.run(['/bin/bash',str(SCRIPT),'--force'],capture_output=True,text=True,timeout=10)
         self.assertEqual(r.returncode,2)
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX shell syntax is checked in Linux/macOS CI')
     def test_shell_syntax(self):
         r=subprocess.run(['/bin/bash','-n',str(SCRIPT)],capture_output=True,text=True,timeout=10)
         self.assertEqual(r.returncode,0,r.stderr)
@@ -44,6 +47,7 @@ class FirstPaperLauncherTests(unittest.TestCase):
         self.assertLess(text.index('gh auth status'),text.index('mktemp -d'))
         self.assertLess(text.index('sha256sum -c'),text.index('scripts/first_paper_publish.py'))
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX shell launcher integration runs on Linux/macOS; Windows has separate native Python tests')
     def test_auth_failure_does_not_start_work(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake=Path(tmp)/'gh'
