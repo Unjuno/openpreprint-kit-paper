@@ -81,6 +81,11 @@ class WorkflowTests(unittest.TestCase):
         steps = job['steps']
         self.assertIn('github/codeql-action/init@', steps[1]['uses'])
         self.assertIn('github/codeql-action/analyze@', steps[2]['uses'])
+        self.assertEqual(
+            steps[1]['uses'].split('@', 1)[1],
+            steps[2]['uses'].split('@', 1)[1],
+            'CodeQL init and analyze must use the same exact action commit',
+        )
         self.assertEqual(steps[1]['with']['languages'], 'python')
         self.assertEqual(steps[1]['with']['queries'], 'security-extended')
         self.assertNotIn('secrets.', path.read_text())
