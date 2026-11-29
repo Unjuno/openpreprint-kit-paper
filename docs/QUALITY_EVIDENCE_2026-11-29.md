@@ -83,6 +83,21 @@ Windows API call as a passing result.
 - `scripts/research_package.py --check`: PASS, 11 catalog assets.
 - `git diff --check`: PASS.
 
+## GitHub Actions at current PR head
+
+PR #9 head is `4acf5f7763b29c62f5518d17eae68f28b02f5c74`; its second commit changes evidence documentation only. The tested code remains `56f25b14cb15d19e3e86a688c82690368edfb893`.
+
+- Validate on push, run [46219979473](https://github.com/Unjuno/openpreprint-kit-paper/actions/runs/46219979473): **Success**.
+- Quality on push, run [46219979520](https://github.com/Unjuno/openpreprint-kit-paper/actions/runs/46219979520): **Success**.
+- Quality on pull request, run [46219982603](https://github.com/Unjuno/openpreprint-kit-paper/actions/runs/46219982603): **Success**; tested-source artifact digest `eb843efdd907eba14114c54be3e63ca66e7e7f1e8e6ad189251817175387486e`.
+- First-paper self-application on pull request, run [46219982637](https://github.com/Unjuno/openpreprint-kit-paper/actions/runs/46219982637): **Success**.
+- Validate on pull request, run [46219982787](https://github.com/Unjuno/openpreprint-kit-paper/actions/runs/46219982787): **Success**.
+- CodeQL on pull request, run [46219983592](https://github.com/Unjuno/openpreprint-kit-paper/actions/runs/46219983592): **Startup failure before scan**. The repository's selected-action allowlist rejects pinned `github/codeql-action/init@8aad20d150bbac5944a9f9d289da16a4b0d87c1e` and `github/codeql-action/analyze@8aad20d150bbac5944a9f9d289da16a4b0d87c1e`. No scan result was produced.
+
+The allowlist update has not been applied. The currently selected GitHub account `TAKAYASHIKIJUNYA` cannot open this repository's Actions settings (GitHub returns 404); the repository owner account would be needed to change this security setting. This same-owner account cannot satisfy any independence requirement.
+
+The PR description was updated to match this evidence. PR #9 remains open and has no submitted review. G0 remains partial; G6 independence remains unproven; P4 stays NO-GO.
+
 ## Published robustness-paper v2.0.1 verification
 
 The immutable Release `Unjuno/openpreprint-kit-robustness-eval` v2.0.1 (Release ID
