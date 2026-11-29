@@ -169,8 +169,16 @@ def _write_private_key(path: Path, key: bytes) -> None:
     """Create the key exclusively with a restrictive Windows DACL or POSIX mode."""
     if os.name != 'nt':
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
-        with os.fdopen(fd, 'wb') as handle:
-            handle.write(key)
+        try:
+            with os.fdopen(fd, 'wb') as handle:
+                fd = -1
+                handle.write(key)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        finally:
+            if fd >= 0:
+                os.close(fd)
         return
 
     from ctypes import wintypes
@@ -209,8 +217,14 @@ def _write_private_key(path: Path, key: bytes) -> None:
         data = ctypes.create_string_buffer(key)
         if not kernel.WriteFile(handle, data, len(key), ctypes.byref(written), None) or written.value != len(key):
             raise ctypes.WinError(ctypes.get_last_error())
-    finally:
+    except BaseException:
         kernel.CloseHandle(handle)
+        handle = None
+        path.unlink(missing_ok=True)
+        raise
+    finally:
+        if handle is not None:
+            kernel.CloseHandle(handle)
         kernel.LocalFree(descriptor)
 
 
@@ -270,16 +284,24 @@ def seal(source: Path, key_path: Path) -> Path:
         raise ValueError('receipt or private key already exists; refuse overwrite')
     receipt = {'schema_version': 1, 'record_id': rid,
                'algorithm': 'HMAC-SHA256', 'commitment': commitment}
+    key_created = False
+    receipt_created = False
     try:
         _write_private_key(key_path, key)
+        key_created = True
         if os.name == 'nt' and not _windows_key_acl_is_safe(key_path):
             raise OSError('private key ACL is unsafe or unverifiable')
         with receipt_path.open('x', encoding='utf-8') as handle:
+            receipt_created = True
             json.dump(receipt, handle, sort_keys=True, separators=(',', ':'))
             handle.write('\n')
     except BaseException:
-        key_path.unlink(missing_ok=True)
-        receipt_path.unlink(missing_ok=True)
+        # CREATE_NEW/O_EXCL may lose a concurrent race. Never remove a file
+        # that this invocation did not create.
+        if key_created:
+            key_path.unlink(missing_ok=True)
+        if receipt_created:
+            receipt_path.unlink(missing_ok=True)
         raise
     return receipt_path
 

@@ -109,5 +109,26 @@ class PrivateSealTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.key.read_bytes(), b'existing')
 
+    def test_concurrent_key_creation_failure_does_not_delete_other_key(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('private_seal_under_test', ROOT / 'scripts' / 'private_seal.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.ROOT = self.root
+
+        competing_key = b'created by the concurrent writer'
+
+        def lose_create_race(path, key):
+            # Model CREATE_NEW/O_EXCL losing after another writer won the path.
+            path.write_bytes(competing_key)
+            raise FileExistsError('simulated concurrent CREATE_NEW collision')
+
+        with mock.patch.object(module, '_write_private_key', side_effect=lose_create_race):
+            with self.assertRaises(FileExistsError):
+                module.seal(self.original, self.key)
+
+        self.assertEqual(self.key.read_bytes(), competing_key)
+        self.assertEqual(list((self.root / 'evidence' / 'commitments').glob('*.json')), [])
+
 
 if __name__ == '__main__': unittest.main()
