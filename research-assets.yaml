@@ -1,6 +1,26 @@
 # OpenPreprint Kit — 第1論文 v2 データ公開ポリシー
 schema_version: 1
 public_assets:
+- path: data/baseline-ci.txt.gz
+  role: dataset
+  description: Retained original quality CI log for the published first-paper baseline
+  license: MIT
+  public_confirmed: true
+- path: data/provenance.json
+  role: dataset
+  description: Provenance and SHA-256 record for the retained original quality CI log
+  license: MIT
+  public_confirmed: true
+- path: data/results.json
+  role: dataset
+  description: Machine-readable summary of the original first-paper validation result
+  license: MIT
+  public_confirmed: true
+- path: data/test-counts.csv
+  role: dataset
+  description: Module-level test counts from the original first-paper baseline
+  license: MIT
+  public_confirmed: true
 - path: data/release-matrix.json
   role: dataset
   description: Measured IDs, commits, attestation verification for the five published releases
@@ -19,6 +39,11 @@ public_assets:
 - path: analysis/summarize_releases.py
   role: analysis_code
   description: Standard-library-only recomputation of release/TSA/incident facts
+  license: MIT
+  public_confirmed: true
+- path: analysis/summarize_ci.py
+  role: analysis_code
+  description: Standard-library-only recomputation of the published first-paper test counts
   license: MIT
   public_confirmed: true
 - path: supplements/paper.md

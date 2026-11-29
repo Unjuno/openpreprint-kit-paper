@@ -60,11 +60,11 @@ class FirstPaperSelfApplicationTests(unittest.TestCase):
         self.assertEqual(meta['license'], 'CC-BY-4.0')
         self.assertEqual(meta['version'], 'v1')
 
-    def test_kit_root_is_still_an_unapproved_template(self):
+    def test_repository_root_metadata_matches_the_v2_manuscript(self):
         import yaml
         meta=yaml.safe_load((ROOT/'preprint.yaml').read_text('utf-8'))
-        self.assertEqual(meta['version'],'v0')
-        self.assertEqual(meta['license'],'UNSPECIFIED')
+        self.assertEqual(meta['version'],'v2')
+        self.assertEqual(meta['license'],'CC-BY-4.0')
 
     def test_rights_notice_is_consistent_with_metadata(self):
         import yaml
