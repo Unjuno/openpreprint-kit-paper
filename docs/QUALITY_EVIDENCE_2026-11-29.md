@@ -6,26 +6,54 @@ these checks are not independent review, audit, observation, or custody.
 
 ## Windows regression
 
-- Base commit: `6ec47ec58e9dc733956615343aad16caca4bb8ee`.
+- Tested PR head: `56f25b14cb15d19e3e86a688c82690368edfb893` (base commit:
+  `6ec47ec58e9dc733956615343aad16caca4bb8ee`).
 - Environment: Windows 11 build 10.0.26300, CPython 3.12.10, pypdf 7.2.0,
-  OpenSSL 3.5.6. OpenSSL was already installed with Git for Windows; its `mingw64/bin`
+  OpenSSL 3.5.6. OpenSSL was already installed with Git for Windows; its `usr/bin`
   directory was added to `PATH` for this command only.
 - Command: `python -m unittest discover -s tests -v`.
 - Result: **363 tests, 0 failures, 0 errors, 14 skips** (349 executed tests passed).
-- Raw output is kept outside this repository at
-  `../outputs/first-paper-full-tests-20261129-r3.log`, 58,666 bytes,
-  SHA-256 `bc61b7451b906686ace9f72d1c28daefff9a9cd9c584b7304cd1873547ef3e99`.
+- The latest raw output is kept outside this repository at
+  `../outputs/paper-pr9-current-windows-unittest-openssl-path.log`, 58,666 bytes,
+  SHA-256 `24f87def6d117c15fe701d9830a9f80707d086ae542710094440f13354b2b4d7`.
 
-The 14 skips have two explicit, platform-specific reasons:
+The 14 Windows skips have two explicit, platform-specific reasons:
 
-1. **Ten symlink security cases:** Windows returned `WinError 1314` because this account
+1. **Nine symlink security cases:** Windows returned `WinError 1314` because this account
    lacks symbolic-link creation privilege. The tests skip only on that exact error; they
    remain mandatory where link creation is available. Cases cover citation, custody,
    first-paper publication/export, release bundles, renewal, research packages, and
    research records.
-2. **Four POSIX Bash launcher cases:** the approved-paper shell integration, Bash launcher
+2. **Five POSIX Bash launcher cases:** the approved-paper shell integration, Bash launcher
    plan/auth/argument checks, and shell syntax check run on Linux/macOS. Windows-native
    portable Python launcher and publication tests ran in this suite.
+
+## Linux / WSL2 cross-platform regression
+
+- Tested code commit: `56f25b14cb15d19e3e86a688c82690368edfb893`.
+- Environment: Ubuntu 24.04.4 LTS under WSL2, Linux kernel
+  `6.18.58.1-microsoft-standard-WSL2`, CPython 3.12.3, OpenSSL 3.0.13, pypdf 7.2.0.
+  Python dependencies were installed from `requirements.lock` with hash checking.
+- Checkout: clean Git clone at `/tmp/opk-pr9-src` on the WSL Linux filesystem (ext4),
+  not the Windows-mounted `/mnt/c` path. `PATH` explicitly included the locked virtualenv
+  so the external `cffconvert` validator was available.
+- Command: `python -m unittest discover -s tests -v`.
+- Result: **363 tests, 362 passed, 1 Windows-only DACL test skipped, 0 failures, 0 errors**.
+  The skipped case is `test_broad_read_dacl_prevents_key_creation_and_receipt`; Windows DACL
+  behavior is exercised by the Windows run above.
+- Raw log: `../outputs/paper-pr9-wsl-ext4-unittest.log`, SHA-256
+  `80466df6738ba1374ab6ac01d418d4e1f17996edcc194294a1d5d4ba84f2923c`.
+- `scripts/validate.py --strict`: PASS, zero warnings. Log SHA-256
+  `8a927fcb2e082eecb362f2417865ec19c97b73b4877cb9e1b40d351bc214cb7`.
+- `scripts/research_package.py --check`: PASS, 11 assets. Log SHA-256
+  `fe08e4fe883cc3e56ebaf97e722a8c3574bbe43247089c25709c8a36501993ac`.
+
+An initial diagnostic run from the Windows checkout mounted at `/mnt/c` was not used as
+the Linux result: checkout line endings caused two Bash tests to fail, and omitting the
+virtualenv from `PATH` made `cffconvert` unavailable, causing downstream publication tests
+to fail. That run recorded 5 failures, 6 errors, and 3 skips. The clean ext4 checkout with
+the validator on `PATH` above is the canonical WSL result. WSL2 shares this same physical
+PC and is not an independent physical environment, reviewer, auditor, or custodian.
 
 The first Windows run exposed environment and portability defects: OpenSSL was installed
 but absent from the process `PATH`; shell tests assumed `/bin/bash`; symlink tests did not
