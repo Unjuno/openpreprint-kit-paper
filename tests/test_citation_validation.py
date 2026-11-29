@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 from types import SimpleNamespace
 import yaml
+from windows_support import create_symlink_or_skip
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -91,7 +92,7 @@ class CitationValidationTests(unittest.TestCase):
 
     def test_bibtex_symlink_is_rejected(self):
         (self.folder / "citation.bib").unlink()
-        (self.folder / "citation.bib").symlink_to(self.folder / "CITATION.cff")
+        create_symlink_or_skip(self, self.folder / "citation.bib", self.folder / "CITATION.cff")
         with self.assertRaisesRegex(ValueError, "symlink"):
             self.validated()
 

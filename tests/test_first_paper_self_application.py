@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from pypdf import PdfWriter
+from windows_support import create_symlink_or_skip
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts' / 'first_paper_selftest.py'
@@ -60,11 +61,11 @@ class FirstPaperSelfApplicationTests(unittest.TestCase):
         self.assertEqual(meta['license'], 'CC-BY-4.0')
         self.assertEqual(meta['version'], 'v1')
 
-    def test_kit_root_is_still_an_unapproved_template(self):
+    def test_paper_repository_root_metadata_matches_published_v2(self):
         import yaml
         meta=yaml.safe_load((ROOT/'preprint.yaml').read_text('utf-8'))
-        self.assertEqual(meta['version'],'v0')
-        self.assertEqual(meta['license'],'UNSPECIFIED')
+        self.assertEqual(meta['version'],'v2')
+        self.assertEqual(meta['license'],'CC-BY-4.0')
 
     def test_rights_notice_is_consistent_with_metadata(self):
         import yaml
@@ -175,7 +176,7 @@ class FirstPaperSelfApplicationTests(unittest.TestCase):
 
     def test_symlink_pdf_is_refused(self):
         link = self.root / 'link.pdf'
-        link.symlink_to(self.pdf)
+        create_symlink_or_skip(self, link, self.pdf)
         result = self.execute(pdf=link)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('symlink', result.stderr.lower())
@@ -220,7 +221,7 @@ class ExportCandidateTests(unittest.TestCase):
         self.assertFalse(self.destination.exists())
 
     def test_symlinked_target_does_not_escape_or_get_overwritten(self):
-        self.destination.symlink_to(self.helper.root)
+        create_symlink_or_skip(self, self.destination, self.helper.root)
         with self.assertRaisesRegex(ValueError, 'already exists'):
             self.module.export_candidate(self.bundle, self.destination)
         self.assertTrue(self.destination.is_symlink())

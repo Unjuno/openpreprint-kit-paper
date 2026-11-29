@@ -39,6 +39,7 @@ class ApprovedPaperInputTests(unittest.TestCase):
         self.assertIn('manuscripts/openpreprint-kit/approved-v1/paper.pdf', launcher)
         self.assertLess(launcher.index('sha256sum -c'), launcher.index('gh auth status'))
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX shell launcher integration runs on Linux/macOS; Windows has separate native Python tests')
     def test_wrong_preview_pdf_is_rejected_before_authentication(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); (root / 'scripts').mkdir()

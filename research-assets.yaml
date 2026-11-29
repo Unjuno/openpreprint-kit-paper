@@ -16,9 +16,34 @@ public_assets:
   description: Two real incidents encountered during the first publication (INC-1, INC-2)
   license: CC-BY-4.0
   public_confirmed: true
+- path: data/baseline-ci.txt.gz
+  role: dataset
+  description: Compressed raw GitHub Actions log underlying the paper's measured baseline test results
+  license: CC-BY-4.0
+  public_confirmed: true
+- path: data/provenance.json
+  role: dataset
+  description: Provenance record binding the baseline log, source commit, and GitHub Actions runs
+  license: CC-BY-4.0
+  public_confirmed: true
+- path: data/results.json
+  role: dataset
+  description: Machine-readable per-module test counts and environment recorded from the baseline run
+  license: CC-BY-4.0
+  public_confirmed: true
+- path: data/test-counts.csv
+  role: dataset
+  description: CSV form of the per-module test counts recorded from the baseline run
+  license: CC-BY-4.0
+  public_confirmed: true
 - path: analysis/summarize_releases.py
   role: analysis_code
   description: Standard-library-only recomputation of release/TSA/incident facts
+  license: MIT
+  public_confirmed: true
+- path: analysis/summarize_ci.py
+  role: analysis_code
+  description: Standard-library-only validation and recomputation of the archived CI baseline log
   license: MIT
   public_confirmed: true
 - path: supplements/paper.md

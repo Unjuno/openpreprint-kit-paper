@@ -45,4 +45,5 @@ class FirstPaperEvidenceTests(unittest.TestCase):
             result=subprocess.run([sys.executable,str(PATH),'--csv',str(output)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertNotIn(b'\r',output.read_bytes())
-            self.assertEqual(output.read_bytes(),(PATH.parents[1]/'data/test-counts.csv').read_bytes())
+            retained = (PATH.parents[1]/'data/test-counts.csv').read_bytes().replace(b'\r\n', b'\n')
+            self.assertEqual(output.read_bytes(), retained)

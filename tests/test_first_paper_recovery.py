@@ -179,7 +179,7 @@ class PublicationRecoveryTests(unittest.TestCase):
         self.assert_read_only()
 
     def test_archive_is_created_before_public_promotion(self):
-        text = (ROOT / 'scripts/first_paper_publish.py').read_text()
+        text = (ROOT / 'scripts/first_paper_publish.py').read_text(encoding='utf-8')
         promotion = text.index("report['state'] = 'PROMOTION_REQUESTED'")
         self.assertLess(text.index('packed = pack('), promotion,
                         'a post-publication failure must already have portable recovery evidence')
@@ -194,7 +194,7 @@ class PublicationRecoveryTests(unittest.TestCase):
         publisher().require_template_origin(repo, 'example/kit')
 
     def test_creator_uses_template_without_mutating_the_toolkit(self):
-        text = (ROOT / 'scripts/first_paper_publish.py').read_text()
+        text = (ROOT / 'scripts/first_paper_publish.py').read_text(encoding='utf-8')
         self.assertIn("'--template', template", text)
         self.assertIn('template_repository', text)
         self.assertNotIn("gateway.api('PATCH', 'repos/' + template", text)

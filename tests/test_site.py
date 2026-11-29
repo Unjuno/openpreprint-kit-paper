@@ -37,7 +37,7 @@ class SiteTests(unittest.TestCase):
         spec=importlib.util.spec_from_file_location('opk_site',p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
     def build(self):
         self.module().build_site(self.bundle,self.root,self.output,'example/paper')
-        return (self.output/'index.html').read_text()
+        return (self.output/'index.html').read_text(encoding='utf-8')
     def test_default_is_unreviewed_and_not_time_verified(self):
         text=self.build();self.assertIn('UNREVIEWED_PREPRINT',text);self.assertIn('NOT_VERIFIED',text)
     def test_untrusted_html_is_escaped(self):

@@ -13,6 +13,7 @@ import zipfile
 
 import test_release
 import test_timestamp
+from windows_support import create_symlink_or_skip
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -152,7 +153,7 @@ class CustodyTests(unittest.TestCase):
     def test_audit_rejects_symlink(self):
         receipt = self.deposit()
         (self.store / 'v1.opk.zip').unlink()
-        (self.store / 'v1.opk.zip').symlink_to(self.sources / 'v1.opk.zip')
+        create_symlink_or_skip(self, self.store / 'v1.opk.zip', self.sources / 'v1.opk.zip')
         with self.assertRaisesRegex(ValueError, 'symlink'):
             self.audit(receipt['catalog_sha256'])
 

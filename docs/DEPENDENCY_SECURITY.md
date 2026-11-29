@@ -1,4 +1,4 @@
-# External dependency security policy (2026-11-06)
+# External dependency security policy (2026-11-29)
 
 GitHub publication checks parse externally supplied PDF and metadata. Code is executed on
 CI runners and therefore third-party parser vulnerabilities matter, even though publication
@@ -6,14 +6,17 @@ requires explicit authorization. No document parser can replace an isolated rend
 
 ## PDF parser
 
-- **Pinned:** `pypdf==6.21.4` (released 2026-10-28).
-- **Minimum known patched version for 2026-10-30 advisory:** `6.21.3`.
+- **Pinned:** `pypdf==7.2.0` (released 2026-11-26).
+- **Minimum known patched version for the currently published pypdf advisories:** `7.2.0`.
 - **Never use for publication:** `pypdf==5.9.0`, used in a local exploratory test. It is
   affected by published resource-exhaustion advisories; it was replaced before merge.
 - Sources:
   - https://github.com/py-pdf/pypdf/security/advisories/GHSA-62m5-6wh8-28x7
   - https://github.com/py-pdf/pypdf/security/advisories/GHSA-9mvc-8737-8j8h
-  - https://pypi.org/project/pypdf/6.21.4/
+  - https://github.com/py-pdf/pypdf/security/advisories/GHSA-q8xc-gmv4-62h9
+  - https://github.com/py-pdf/pypdf/security/advisories/GHSA-8228-3pmm-p2wh
+  - https://github.com/py-pdf/pypdf/security/advisories/GHSA-vxwm-8m4v-3m2w
+  - https://pypi.org/project/pypdf/7.2.0/
 
 The PDF limit is 25 MiB / 500 pages with bounded object traversal. These constraints reduce
 but do **not eliminate** parser denial-of-service risks. The tests do not prove absence of vulnerabilities.

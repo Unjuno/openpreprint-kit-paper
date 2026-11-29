@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -137,7 +138,15 @@ class ResearchBundleTests(unittest.TestCase):
         external = self.root.parent / (self.root.name + '-outside.csv')
         external.write_bytes(b'not-public')
         try:
-            (self.root / 'data' / 'synthetic.csv').symlink_to(external)
+            try:
+                (self.root / 'data' / 'synthetic.csv').symlink_to(external)
+            except OSError as exc:
+                # GitHub's Windows-hosted tests run without Developer Mode or
+                # SeCreateSymbolicLinkPrivilege. Keep the symlink security test
+                # mandatory on POSIX and on Windows hosts that can create links.
+                if os.name == 'nt' and getattr(exc, 'winerror', None) == 1314:
+                    self.skipTest('Windows symlink privilege is unavailable (WinError 1314)')
+                raise
             self.assertNotEqual(self.run_script('prepare_release.py', '--output', self.bundle).returncode, 0)
         finally:
             external.unlink()

@@ -9,6 +9,7 @@ an original and its per-record secret can establish a match to an anchored recei
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import hmac
 import json
@@ -23,6 +24,208 @@ DOMAIN = b'OpenPreprint-Kit private record commitment v1\x00'
 MAX_BYTES = 100 * 1024 * 1024
 ID_RE = re.compile(r'[0-9a-f]{32}\Z', re.ASCII)
 HEX_RE = re.compile(r'[0-9a-f]{64}\Z', re.ASCII)
+
+
+def _windows_current_user_sid() -> str:
+    """Return the process token SID without relying on localized account names."""
+    if os.name != 'nt':
+        raise OSError('Windows SID lookup is only available on Windows')
+    from ctypes import wintypes
+
+    advapi = ctypes.WinDLL('Advapi32', use_last_error=True)
+    kernel = ctypes.WinDLL('Kernel32', use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    advapi.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi.OpenProcessToken.restype = wintypes.BOOL
+    advapi.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                           wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    advapi.GetTokenInformation.restype = wintypes.BOOL
+    advapi.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+    advapi.ConvertSidToStringSidW.restype = wintypes.BOOL
+    token = wintypes.HANDLE()
+    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    sid_text = wintypes.LPWSTR()
+    try:
+        needed = wintypes.DWORD()
+        advapi.GetTokenInformation(token, 1, None, 0, ctypes.byref(needed))
+        if not needed.value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        buffer = ctypes.create_string_buffer(needed.value)
+
+        class SID_AND_ATTRIBUTES(ctypes.Structure):
+            _fields_ = [('Sid', ctypes.c_void_p), ('Attributes', wintypes.DWORD)]
+
+        class TOKEN_USER(ctypes.Structure):
+            _fields_ = [('User', SID_AND_ATTRIBUTES)]
+
+        if not advapi.GetTokenInformation(token, 1, buffer, needed, ctypes.byref(needed)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        user = ctypes.cast(buffer, ctypes.POINTER(TOKEN_USER)).contents
+        if not advapi.ConvertSidToStringSidW(user.User.Sid, ctypes.byref(sid_text)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return sid_text.value
+    finally:
+        if sid_text:
+            kernel.LocalFree(sid_text)
+        kernel.CloseHandle(token)
+
+
+def _windows_key_acl_is_safe(path: Path) -> bool:
+    """Require a protected DACL with only the current user's full-control ACE."""
+    if os.name != 'nt':
+        return True
+    from ctypes import wintypes
+
+    advapi = ctypes.WinDLL('Advapi32', use_last_error=True)
+    kernel = ctypes.WinDLL('Kernel32', use_last_error=True)
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    advapi.GetNamedSecurityInfoW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p)]
+    advapi.GetNamedSecurityInfoW.restype = wintypes.DWORD
+    advapi.GetSecurityDescriptorControl.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.WORD),
+                                                    ctypes.POINTER(wintypes.DWORD)]
+    advapi.GetSecurityDescriptorControl.restype = wintypes.BOOL
+    advapi.GetAclInformation.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_int]
+    advapi.GetAclInformation.restype = wintypes.BOOL
+    advapi.GetAce.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p)]
+    advapi.GetAce.restype = wintypes.BOOL
+    advapi.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+    advapi.ConvertSidToStringSidW.restype = wintypes.BOOL
+    owner = ctypes.c_void_p()
+    dacl = ctypes.c_void_p()
+    descriptor = ctypes.c_void_p()
+    result = advapi.GetNamedSecurityInfoW(
+        str(path), 1, 0x00000001 | 0x00000004,
+        ctypes.byref(owner), None, ctypes.byref(dacl), None, ctypes.byref(descriptor))
+    if result != 0:
+        return False
+    try:
+        revision = wintypes.DWORD()
+        control = wintypes.WORD()
+        if not advapi.GetSecurityDescriptorControl(descriptor, ctypes.byref(control), ctypes.byref(revision)):
+            return False
+        if not (control.value & 0x1000) or not dacl.value:  # SE_DACL_PROTECTED
+            return False
+
+        class ACL_SIZE_INFORMATION(ctypes.Structure):
+            _fields_ = [('AceCount', wintypes.DWORD), ('AclBytesInUse', wintypes.DWORD),
+                        ('AclBytesFree', wintypes.DWORD)]
+
+        info = ACL_SIZE_INFORMATION()
+        if not advapi.GetAclInformation(dacl, ctypes.byref(info), ctypes.sizeof(info), 2):
+            return False
+        if info.AceCount != 1:
+            return False
+        ace = ctypes.c_void_p()
+        if not advapi.GetAce(dacl, 0, ctypes.byref(ace)):
+            return False
+
+        class ACE_HEADER(ctypes.Structure):
+            _fields_ = [('AceType', ctypes.c_ubyte), ('AceFlags', ctypes.c_ubyte), ('AceSize', wintypes.WORD)]
+
+        class ACCESS_ALLOWED_ACE(ctypes.Structure):
+            _fields_ = [('Header', ACE_HEADER), ('Mask', wintypes.DWORD), ('SidStart', wintypes.DWORD)]
+
+        allow = ctypes.cast(ace, ctypes.POINTER(ACCESS_ALLOWED_ACE)).contents
+        if allow.Header.AceType != 0 or allow.Header.AceFlags != 0:  # ACCESS_ALLOWED, no inheritance or propagation flags
+            return False
+        if allow.Mask != 0x001F01FF:  # FILE_ALL_ACCESS
+            return False
+        ace_sid = ctypes.c_void_p(ace.value + ACCESS_ALLOWED_ACE.SidStart.offset)
+        ace_sid_text = wintypes.LPWSTR()
+        if not advapi.ConvertSidToStringSidW(ace_sid, ctypes.byref(ace_sid_text)):
+            return False
+        try:
+            return (ace_sid_text.value == _windows_current_user_sid()
+                    and _sid_string(owner) == ace_sid_text.value)
+        finally:
+            kernel.LocalFree(ace_sid_text)
+    finally:
+        if descriptor:
+            kernel.LocalFree(descriptor)
+
+
+def _sid_string(sid: ctypes.c_void_p) -> str:
+    from ctypes import wintypes
+    advapi = ctypes.WinDLL('Advapi32', use_last_error=True)
+    kernel = ctypes.WinDLL('Kernel32', use_last_error=True)
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    advapi.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+    advapi.ConvertSidToStringSidW.restype = wintypes.BOOL
+    value = wintypes.LPWSTR()
+    if not advapi.ConvertSidToStringSidW(sid, ctypes.byref(value)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return value.value
+    finally:
+        kernel.LocalFree(value)
+
+
+def _write_private_key(path: Path, key: bytes) -> None:
+    """Create the key exclusively with a restrictive Windows DACL or POSIX mode."""
+    if os.name != 'nt':
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        try:
+            with os.fdopen(fd, 'wb') as handle:
+                fd = -1
+                handle.write(key)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        return
+
+    from ctypes import wintypes
+    advapi = ctypes.WinDLL('Advapi32', use_last_error=True)
+    kernel = ctypes.WinDLL('Kernel32', use_last_error=True)
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+    kernel.WriteFile.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [wintypes.LPCWSTR,
+        wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD)]
+    advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+    sid = _windows_current_user_sid()
+    descriptor = ctypes.c_void_p()
+    if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            f'D:P(A;;FA;;;{sid})', 1, ctypes.byref(descriptor), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    class SECURITY_ATTRIBUTES(ctypes.Structure):
+        _fields_ = [('nLength', wintypes.DWORD), ('lpSecurityDescriptor', ctypes.c_void_p),
+                    ('bInheritHandle', wintypes.BOOL)]
+
+    attributes = SECURITY_ATTRIBUTES(ctypes.sizeof(SECURITY_ATTRIBUTES), descriptor, False)
+    handle = kernel.CreateFileW(str(path), 0x40000000, 0, ctypes.byref(attributes), 1,
+                                0x00000080 | 0x00200000, None)  # CREATE_NEW, OPEN_REPARSE_POINT
+    invalid = ctypes.c_void_p(-1).value
+    if handle == invalid:
+        kernel.LocalFree(descriptor)
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        written = wintypes.DWORD()
+        data = ctypes.create_string_buffer(key)
+        if not kernel.WriteFile(handle, data, len(key), ctypes.byref(written), None) or written.value != len(key):
+            raise ctypes.WinError(ctypes.get_last_error())
+    except BaseException:
+        kernel.CloseHandle(handle)
+        handle = None
+        path.unlink(missing_ok=True)
+        raise
+    finally:
+        if handle is not None:
+            kernel.CloseHandle(handle)
+        kernel.LocalFree(descriptor)
 
 
 def commit_file(path: Path, key: bytes) -> str:
@@ -81,20 +284,24 @@ def seal(source: Path, key_path: Path) -> Path:
         raise ValueError('receipt or private key already exists; refuse overwrite')
     receipt = {'schema_version': 1, 'record_id': rid,
                'algorithm': 'HMAC-SHA256', 'commitment': commitment}
-    fd = None
+    key_created = False
+    receipt_created = False
     try:
-        fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
-        with os.fdopen(fd, 'wb') as handle:
-            fd = None
-            handle.write(key)
+        _write_private_key(key_path, key)
+        key_created = True
+        if os.name == 'nt' and not _windows_key_acl_is_safe(key_path):
+            raise OSError('private key ACL is unsafe or unverifiable')
         with receipt_path.open('x', encoding='utf-8') as handle:
+            receipt_created = True
             json.dump(receipt, handle, sort_keys=True, separators=(',', ':'))
             handle.write('\n')
     except BaseException:
-        if fd is not None:
-            os.close(fd)
-        key_path.unlink(missing_ok=True)
-        receipt_path.unlink(missing_ok=True)
+        # CREATE_NEW/O_EXCL may lose a concurrent race. Never remove a file
+        # that this invocation did not create.
+        if key_created:
+            key_path.unlink(missing_ok=True)
+        if receipt_created:
+            receipt_path.unlink(missing_ok=True)
         raise
     return receipt_path
 
@@ -105,6 +312,8 @@ def verify(source: Path, key_path: Path, receipt_path: Path) -> bool:
     data = receipt_data(receipt_path)
     if key_path.is_symlink() or not key_path.is_file():
         raise ValueError('private key missing or unsafe')
+    if os.name == 'nt' and not _windows_key_acl_is_safe(key_path):
+        raise ValueError('private key ACL is unsafe or unverifiable')
     key = key_path.read_bytes()
     return hmac.compare_digest(commit_file(source, key), data['commitment'])
 

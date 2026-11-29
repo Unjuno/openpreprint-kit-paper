@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from windows_support import create_symlink_or_skip
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -56,7 +57,7 @@ class ResearchRecordTests(unittest.TestCase):
         self.assertTrue(m.validate_record(self.data,self.root))
     def test_symlink_evidence_is_rejected(self):
         m=self.module();self.data['events']=[self.event()];other=self.root/'other.md';other.write_bytes(self.report.read_bytes())
-        self.report.unlink();self.report.symlink_to(other)
+        self.report.unlink();create_symlink_or_skip(self, self.report, other)
         self.assertTrue(m.validate_record(self.data,self.root))
     def test_conflicting_hash_for_same_version_is_rejected(self):
         m=self.module();e=self.event(id='e2');e['paper_sha256']='b'*64
