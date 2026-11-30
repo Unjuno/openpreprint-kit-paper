@@ -1,3 +1,5 @@
 # External format validators. Used by CI and manual publication only.
 cffconvert==2.0.0
-bibtexparser==1.4.3
+bibtexparser==2.1.0
+# Pin bibtexparser 2.x's compatible parser dependency for --require-hashes installs.
+pylatexenc==2.11

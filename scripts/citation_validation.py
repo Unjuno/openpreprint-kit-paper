@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independently validate generated CFF 1.2.0 and BibTeX publication assets.
 
-Require cffconvert==2.0.0 (CLI) and bibtexparser==1.4.3. Metadata truth,
+Require cffconvert==2.0.0 (CLI) and bibtexparser==2.1.0. Metadata truth,
 authorship, and peer review are outside this syntax/schema validation.
 """
 from __future__ import annotations
@@ -78,12 +78,15 @@ def validate_citations(folder: Path) -> None:
     except ImportError as exc:
         raise ValueError("BibTeX independent parser is not installed") from exc
     try:
-        entries = bibtexparser.loads(bib_text).entries
+        entries = bibtexparser.parse_string(bib_text).entries
     except Exception as exc:
         raise ValueError("BibTeX parsing failed") from exc
-    if len(entries) != 1 or entries[0].get("ENTRYTYPE", "").lower() != "misc":
+    if len(entries) != 1:
         raise ValueError("BibTeX must contain exactly one @misc citation entry")
-    if any(not isinstance(entries[0].get(key), str) or not entries[0][key].strip()
+    entry = dict(entries[0])
+    if entry.get("ENTRYTYPE", "").lower() != "misc":
+        raise ValueError("BibTeX must contain exactly one @misc citation entry")
+    if any(not isinstance(entry.get(key), str) or not entry[key].strip()
            for key in ("title", "author", "note")):
         raise ValueError("BibTeX must include title, author and note")
 
