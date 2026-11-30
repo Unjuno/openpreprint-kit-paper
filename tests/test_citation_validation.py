@@ -33,7 +33,7 @@ class CitationValidationTests(unittest.TestCase):
             "authors": [{"family_names": "Doe", "given_names": "Jane"}],
         }
         (self.folder / "preprint-metadata.json").write_text(json.dumps(self.metadata), encoding="utf-8")
-        self.fake_bib = SimpleNamespace(loads=lambda x: SimpleNamespace(entries=[{
+        self.fake_bib = SimpleNamespace(parse_string=lambda x: SimpleNamespace(entries=[{
             "ENTRYTYPE": "misc", "title": "Sample", "author": "Doe, Jane", "note": "v1"}]))
 
     def tearDown(self):
@@ -56,7 +56,7 @@ class CitationValidationTests(unittest.TestCase):
             self.validated(result=SimpleNamespace(returncode=1, stderr="failed schema", stdout=""))
 
     def test_malformed_bibtex_is_rejected(self):
-        fake = SimpleNamespace(loads=lambda x: SimpleNamespace(entries=[]))
+        fake = SimpleNamespace(parse_string=lambda x: SimpleNamespace(entries=[]))
         with self.assertRaisesRegex(ValueError, "BibTeX"):
             self.validated(fake_bib=fake)
 
