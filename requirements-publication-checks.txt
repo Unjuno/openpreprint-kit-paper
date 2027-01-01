@@ -2,4 +2,4 @@
 cffconvert==2.0.0
 bibtexparser==2.1.0
 # Pin bibtexparser 2.x's compatible parser dependency for --require-hashes installs.
-pylatexenc==2.11
+pylatexenc==2.12
